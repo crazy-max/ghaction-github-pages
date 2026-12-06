@@ -46,14 +46,14 @@ async function run() {
     process.chdir(tmpdir);
 
     if (cloneBranch) {
-      core.startGroup(`Cloning ${inputs.repo}`);
-      await git.clone(remoteURL, inputs.targetBranch, '.');
-      core.endGroup();
+      await core.group(`Cloning ${inputs.repo}`, async () => {
+        await git.clone(remoteURL, inputs.targetBranch, '.');
+      });
     } else {
-      core.startGroup(`Initializing local git repo`);
-      await git.init('.');
-      await git.checkout(inputs.targetBranch);
-      core.endGroup();
+      await core.group(`Initializing local git repo`, async () => {
+        await git.init('.');
+        await git.checkout(inputs.targetBranch);
+      });
     }
 
     let copyCount = 0;
@@ -79,14 +79,19 @@ async function run() {
       core.info(`${copyCount} file(s) copied.`);
     });
 
-    if (inputs.fqdn) {
-      core.info(`Writing ${inputs.fqdn} domain name to ${path.join(tmpdir, 'CNAME')}`);
-      await fs.promises.writeFile(path.join(tmpdir, 'CNAME'), inputs.fqdn.trim());
-    }
-
-    if (!inputs.jekyll) {
-      core.info(`Disabling Jekyll support via ${path.join(tmpdir, '.nojekyll')}`);
-      await fs.promises.writeFile(path.join(tmpdir, '.nojekyll'), '');
+    if (inputs.fqdn || !inputs.jekyll) {
+      await core.group('Configuring GitHub Pages', async () => {
+        if (inputs.fqdn) {
+          const cname = path.join(tmpdir, 'CNAME');
+          core.info(`Writing ${inputs.fqdn} domain name to ${cname}`);
+          await fs.promises.writeFile(cname, inputs.fqdn.trim());
+        }
+        if (!inputs.jekyll) {
+          const nojekyll = path.join(tmpdir, '.nojekyll');
+          core.info(`Disabling Jekyll support via ${nojekyll}`);
+          await fs.promises.writeFile(nojekyll, '');
+        }
+      });
     }
 
     const commitEmpty = cloneBranch && inputs.allowEmptyCommit;
@@ -96,14 +101,14 @@ async function run() {
     }
 
     const committerPrs = addressparser(inputs.committer)[0];
-    core.startGroup(`Configuring git committer`);
-    await git.setConfig('user.name', committerPrs.name);
-    await git.setConfig('user.email', committerPrs.address);
-    core.endGroup();
+    await core.group(`Configuring git committer`, async () => {
+      await git.setConfig('user.name', committerPrs.name);
+      await git.setConfig('user.email', committerPrs.address);
+    });
 
-    core.startGroup(`Updating index of working tree`);
-    await git.add('.', inputs.verbose);
-    core.endGroup();
+    await core.group(`Updating index of working tree`, async () => {
+      await git.add('.', inputs.verbose);
+    });
 
     const authorPrs = addressparser(inputs.author)[0];
     await core.group(`Committing changes`, async () => {
@@ -114,12 +119,15 @@ async function run() {
     });
 
     if (!inputs.dryRun) {
-      core.startGroup(`Pushing ${inputs.buildDir} directory to ${inputs.targetBranch} branch on ${inputs.repo} repo`);
-      if (!inputs.keepHistory) {
-        core.debug(`Force push`);
-      }
-      await git.push(remoteURL, inputs.targetBranch, !inputs.keepHistory);
-      core.endGroup();
+      await core.group(
+        `Pushing ${inputs.buildDir} directory to ${inputs.targetBranch} branch on ${inputs.repo} repo`,
+        async () => {
+          if (!inputs.keepHistory) {
+            core.debug(`Force push`);
+          }
+          await git.push(remoteURL, inputs.targetBranch, !inputs.keepHistory);
+        }
+      );
       core.info(`Content of ${inputs.buildDir} has been deployed to GitHub Pages!`);
     } else {
       core.warning(`Push disabled (dry run)`);
