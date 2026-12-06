@@ -3,6 +3,7 @@
 [![CI workflow](https://img.shields.io/github/actions/workflow/status/crazy-max/ghaction-github-pages/ci.yml?branch=dev&label=ci&logo=github&style=flat-square)](https://github.com/crazy-max/ghaction-github-pages/actions?workflow=ci)
 [![Test workflow](https://img.shields.io/github/actions/workflow/status/crazy-max/ghaction-github-pages/test.yml?branch=dev&label=test&logo=github&style=flat-square)](https://github.com/crazy-max/ghaction-github-pages/actions?workflow=test)
 [![Codecov](https://img.shields.io/codecov/c/github/crazy-max/ghaction-github-pages?logo=codecov&style=flat-square)](https://codecov.io/gh/crazy-max/ghaction-github-pages)
+
 [![Become a sponsor](https://img.shields.io/badge/sponsor-crazy--max-181717.svg?logo=github&style=flat-square)](https://github.com/sponsors/crazy-max)
 [![Paypal Donate](https://img.shields.io/badge/donate-paypal-00457c.svg?logo=paypal&style=flat-square)](https://www.paypal.me/crazyws)
 
@@ -16,6 +17,7 @@ ___
 
 * [Usage](#usage)
   * [Workflow](#workflow)
+  * [Deploy to another repository](#deploy-to-another-repository)
   * [Sign commits](#sign-commits)
   * [Check availability of GitHub Pages](#check-availability-of-github-pages)
 * [Customizing](#customizing)
@@ -68,6 +70,42 @@ jobs:
           build_dir: public
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+```
+
+### Deploy to another repository
+
+The built-in `GITHUB_TOKEN` is scoped to the repository running the workflow.
+To publish to another repository, you can generate a GitHub App installation
+token for the destination on each run.
+
+Give the app the **Contents: Read and write** repository permission and install
+it on the destination repository. In the repository running the workflow, save
+the app's client ID as the `APP_CLIENT_ID` variable and its private key as the
+`APP_PRIVATE_KEY` secret.
+
+After building your site into `public`, add these steps. Replace `octo-org` and
+`pages-site` with the destination owner and repository name. Leave `GH_PAT`
+unset because it takes precedence over `GITHUB_TOKEN`.
+
+```yaml
+      -
+        name: Create a token for the destination repository
+        id: app-token
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: octo-org
+          repositories: pages-site
+          permission-contents: write
+      -
+        name: Deploy to GitHub Pages
+        uses: crazy-max/ghaction-github-pages@v5
+        with:
+          repo: octo-org/pages-site
+          build_dir: public
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
 ```
 
 ### Sign commits
@@ -144,10 +182,10 @@ Following inputs can be used as `step.with` keys
 
 Following environment variables can be used as `step.env` keys
 
-| Name           | Description                                                                                                                                                  |
-|----------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `GITHUB_TOKEN` | [GITHUB_TOKEN](https://help.github.com/en/actions/configuring-and-managing-workflows/authenticating-with-the-github_token) as provided by `secrets`          |
-| `GH_PAT`       | Use a [Personal Access Token](https://help.github.com/articles/creating-a-personal-access-token-for-the-command-line/) if you want to deploy to another repo |
+| Name           | Description                                                                                                                                                                                                           |
+|----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `GITHUB_TOKEN` | Workflow token for the current repository or a [GitHub App installation token](#deploy-to-another-repository) for the destination.                                                                                    |
+| `GH_PAT`       | [Personal access token](https://docs.github.com/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with write access to the destination. Takes precedence over `GITHUB_TOKEN`. |
 
 ## Contributing
 
