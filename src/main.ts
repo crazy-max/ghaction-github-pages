@@ -8,6 +8,9 @@ import * as core from '@actions/core';
 import * as git from './git.js';
 
 async function run() {
+  const currentdir = process.cwd();
+  let tmpdir: string | undefined;
+
   try {
     const domain: string = core.getInput('domain') || 'github.com';
     const repo: string = core.getInput('repo') || process.env['GITHUB_REPOSITORY'] || '';
@@ -25,7 +28,6 @@ async function run() {
     const dryRun: boolean = /true/i.test(core.getInput('dry_run'));
     const verbose: boolean = /true/i.test(core.getInput('verbose'));
 
-    const currentdir = process.cwd();
     const sourcePath = absoluteBuildDir ? path.resolve(buildDir) : path.join(currentdir, buildDir);
     if (!fs.existsSync(sourcePath)) {
       core.setFailed('Build dir does not exist');
@@ -33,21 +35,24 @@ async function run() {
     }
 
     let remoteURL = String('https://');
-    if (process.env['GH_PAT']) {
+    const pat = process.env['GH_PAT']?.trim();
+    const token = process.env['GITHUB_TOKEN']?.trim();
+    if (pat) {
+      core.setSecret(pat);
       core.debug(`Use GH_PAT`);
-      remoteURL = remoteURL.concat(process.env['GH_PAT'].trim(), '@');
-    } else if (process.env['GITHUB_TOKEN']) {
+      remoteURL = remoteURL.concat(pat, '@');
+    } else if (token) {
+      core.setSecret(token);
       core.debug(`Use GITHUB_TOKEN`);
-      remoteURL = remoteURL.concat('x-access-token:', process.env['GITHUB_TOKEN'].trim(), '@');
+      remoteURL = remoteURL.concat('x-access-token:', token, '@');
     } else if (!dryRun) {
       core.setFailed('You have to provide a GITHUB_TOKEN or GH_PAT');
       return;
     }
     remoteURL = remoteURL.concat(domain, '/', repo, '.git');
-    core.debug(`remoteURL=${remoteURL}`);
 
     const cloneBranch = keepHistory && (await git.remoteBranchExists(remoteURL, targetBranch));
-    const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-pages-'));
+    tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-pages-'));
     core.debug(`tmpdir=${tmpdir}`);
     core.debug(`currentdir=${currentdir}`);
 
@@ -132,10 +137,15 @@ async function run() {
     } else {
       core.warning(`Push disabled (dry run)`);
     }
-
-    process.chdir(currentdir);
   } catch (error) {
     core.setFailed(error.message);
+  } finally {
+    if (tmpdir) {
+      process.chdir(currentdir);
+      await fs.promises.rm(tmpdir, {recursive: true, force: true, maxRetries: 3}).catch(error => {
+        core.warning(`Could not remove ${tmpdir}: ${error.message}`);
+      });
+    }
   }
 }
 
