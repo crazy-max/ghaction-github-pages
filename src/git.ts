@@ -1,7 +1,5 @@
 import * as exec from '@actions/exec';
 
-import * as mexec from './exec.js';
-
 export const defaults = {
   targetBranch: 'gh-pages',
   committer: 'GitHub <noreply@github.com>',
@@ -10,12 +8,7 @@ export const defaults = {
 };
 
 export async function remoteBranchExists(remoteURL: string, branch: string): Promise<boolean> {
-  return await mexec.exec('git', ['ls-remote', '--heads', remoteURL, `refs/heads/${branch}`], true).then(res => {
-    if (res.stderr != '' && !res.success) {
-      throw new Error(res.stderr);
-    }
-    return res.stdout.trim().length > 0;
-  });
+  return (await gitOutput('ls-remote', '--heads', remoteURL, `refs/heads/${branch}`)).length > 0;
 }
 
 export async function clone(remoteURL: string, branch: string, dest: string): Promise<void> {
@@ -31,12 +24,7 @@ export async function checkout(branch: string): Promise<void> {
 }
 
 export async function hasChanges(): Promise<boolean> {
-  return await mexec.exec('git', ['status', '--porcelain'], true).then(res => {
-    if (res.stderr != '' && !res.success) {
-      throw new Error(res.stderr);
-    }
-    return res.stdout.trim().length > 0;
-  });
+  return (await gitOutput('status', '--porcelain')).length > 0;
 }
 
 export async function setConfig(key: string, value: string): Promise<void> {
@@ -66,12 +54,7 @@ export async function commit(allowEmptyCommit: boolean, author: string, message:
 }
 
 export async function showStat(): Promise<string> {
-  return await mexec.exec('git', ['show', `--stat-count=1000`, 'HEAD'], true).then(res => {
-    if (res.stderr != '' && !res.success) {
-      throw new Error(res.stderr);
-    }
-    return res.stdout.trim();
-  });
+  return gitOutput('show', '--stat-count=1000', 'HEAD');
 }
 
 export async function push(remoteURL: string, branch: string, force: boolean): Promise<void> {
@@ -82,4 +65,15 @@ export async function push(remoteURL: string, branch: string, force: boolean): P
   }
   args.push(remoteURL, branch);
   await exec.exec('git', args);
+}
+
+async function gitOutput(command: string, ...args: string[]): Promise<string> {
+  const {exitCode, stdout, stderr} = await exec.getExecOutput('git', [command, ...args], {
+    silent: true,
+    ignoreReturnCode: true
+  });
+  if (exitCode !== 0) {
+    throw new Error(stderr.trim() || `git ${command} exited with code ${exitCode}`);
+  }
+  return stdout.trim();
 }
