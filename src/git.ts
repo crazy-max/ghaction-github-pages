@@ -10,7 +10,7 @@ export const defaults = {
 };
 
 export async function remoteBranchExists(remoteURL: string, branch: string): Promise<boolean> {
-  return await mexec.exec('git', ['ls-remote', '--heads', remoteURL, branch], true).then(res => {
+  return await mexec.exec('git', ['ls-remote', '--heads', remoteURL, `refs/heads/${branch}`], true).then(res => {
     if (res.stderr != '' && !res.success) {
       throw new Error(res.stderr);
     }
@@ -28,15 +28,6 @@ export async function init(dest: string): Promise<void> {
 
 export async function checkout(branch: string): Promise<void> {
   await exec.exec('git', ['checkout', '--orphan', branch]);
-}
-
-export async function isDirty(): Promise<boolean> {
-  return await mexec.exec('git', ['status', '--short'], true).then(res => {
-    if (res.stderr != '' && !res.success) {
-      throw new Error(res.stderr);
-    }
-    return res.stdout.trim().length > 0;
-  });
 }
 
 export async function hasChanges(): Promise<boolean> {

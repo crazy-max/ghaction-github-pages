@@ -23,8 +23,8 @@ inputs:
     default: 'false'
     required: false
   allow_empty_commit:
-    description: 'Allow an empty commit to be created'
-    default: 'true'
+    description: 'Allow an empty commit when updating an existing branch with keep_history'
+    default: 'false'
     required: false
   build_dir:
     description: 'Build directory to deploy'

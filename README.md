@@ -126,7 +126,7 @@ Following inputs can be used as `step.with` keys
 | `repo`               | String | GitHub repository where assets will be deployed (default `$GITHUB_REPOSITORY`)                                      |
 | `target_branch`      | String | Git branch where assets will be deployed (default `gh-pages`)                                                       |
 | `keep_history`       | Bool   | Create incremental commit instead of doing push force (default `false`)                                             |
-| `allow_empty_commit` | Bool   | Allow an empty commit to be created (default `true`)                                                                |
+| `allow_empty_commit` | Bool   | Allow an empty commit when updating an existing branch with `keep_history` (default `false`)                        |
 | `build_dir`          | String | Build directory to deploy (**required**)                                                                            |
 | `absolute_build_dir` | Bool   | Whether to treat `build_dir` as an absolute path (defaults to `false`, making it relative to the working directory) |
 | `follow_symlinks`    | Bool   | If enabled, the content of symbolic links will be copied (default `false`)                                          |

@@ -46,15 +46,14 @@ async function run() {
     remoteURL = remoteURL.concat(domain, '/', repo, '.git');
     core.debug(`remoteURL=${remoteURL}`);
 
-    const remoteBranchExists: boolean = await git.remoteBranchExists(remoteURL, targetBranch);
-    core.debug(`remoteBranchExists=${remoteBranchExists}`);
+    const cloneBranch = keepHistory && (await git.remoteBranchExists(remoteURL, targetBranch));
     const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-pages-'));
     core.debug(`tmpdir=${tmpdir}`);
     core.debug(`currentdir=${currentdir}`);
 
     process.chdir(tmpdir);
 
-    if (keepHistory && remoteBranchExists) {
+    if (cloneBranch) {
       core.startGroup(`Cloning ${repo}`);
       await git.clone(remoteURL, targetBranch, '.');
       core.endGroup();
@@ -98,10 +97,9 @@ async function run() {
       await fs.promises.writeFile(path.join(tmpdir, '.nojekyll'), '');
     }
 
-    const isDirty: boolean = await git.isDirty();
-    core.debug(`isDirty=${isDirty}`);
-    if (keepHistory && remoteBranchExists && !isDirty) {
-      core.info('No changes to commit');
+    const commitEmpty = cloneBranch && allowEmptyCommit;
+    if (!commitEmpty && !(await git.hasChanges())) {
+      core.info('Nothing to deploy');
       return;
     }
 
@@ -111,18 +109,13 @@ async function run() {
     await git.setConfig('user.email', committerPrs.address);
     core.endGroup();
 
-    if (!(await git.hasChanges())) {
-      core.info('Nothing to deploy');
-      return;
-    }
-
     core.startGroup(`Updating index of working tree`);
     await git.add('.', verbose);
     core.endGroup();
 
     const authorPrs = addressparser(author)[0];
     await core.group(`Committing changes`, async () => {
-      await git.commit(allowEmptyCommit, `${authorPrs.name} <${authorPrs.address}>`, commitMessage);
+      await git.commit(commitEmpty, `${authorPrs.name} <${authorPrs.address}>`, commitMessage);
       await git.showStat().then(output => {
         core.info(output);
       });
