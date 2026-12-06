@@ -1,10 +1,23 @@
+import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
+import * as exec from '@actions/exec';
 
-import {remoteBranchExists} from '../src/git.js';
+import {hasChanges, remoteBranchExists} from '../src/git.js';
+
+vi.mock('@actions/exec', {spy: true});
+
+describe('hasChanges', () => {
+  it.each([
+    ['fatal: cannot read index\n', 'fatal: cannot read index'],
+    ['', 'git status exited with code 128']
+  ])('propagates a failed status with stderr %j', async (stderr, message) => {
+    vi.mocked(exec.getExecOutput).mockResolvedValueOnce({exitCode: 128, stdout: '', stderr});
+    await expect(hasChanges()).rejects.toThrow(message);
+  });
+});
 
 describe('remoteBranchExists', () => {
   let repo: string;
