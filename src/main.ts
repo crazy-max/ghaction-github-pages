@@ -25,7 +25,9 @@ async function run() {
     const dryRun: boolean = /true/i.test(core.getInput('dry_run'));
     const verbose: boolean = /true/i.test(core.getInput('verbose'));
 
-    if (!fs.existsSync(buildDir)) {
+    const currentdir = process.cwd();
+    const sourcePath = absoluteBuildDir ? path.resolve(buildDir) : path.join(currentdir, buildDir);
+    if (!fs.existsSync(sourcePath)) {
       core.setFailed('Build dir does not exist');
       return;
     }
@@ -48,7 +50,6 @@ async function run() {
     core.debug(`remoteBranchExists=${remoteBranchExists}`);
     const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'github-pages-'));
     core.debug(`tmpdir=${tmpdir}`);
-    const currentdir = path.resolve('.');
     core.debug(`currentdir=${currentdir}`);
 
     process.chdir(tmpdir);
@@ -65,10 +66,12 @@ async function run() {
     }
 
     let copyCount = 0;
-    await core.group(`Copying ${path.join(currentdir, buildDir)} to ${tmpdir}`, async () => {
-      const sourcePath = absoluteBuildDir ? buildDir : path.join(currentdir, buildDir);
+    await core.group(`Copying ${sourcePath} to ${tmpdir}`, async () => {
       await copy(sourcePath, tmpdir, {
         filter: (src, dest) => {
+          if (path.basename(src).toLowerCase() === '.git') {
+            return false;
+          }
           if (verbose) {
             core.info(`${src} => ${dest}`);
           } else {
@@ -81,8 +84,6 @@ async function run() {
           return true;
         },
         dereference: followSymlinks
-      }).catch(error => {
-        core.error(error);
       });
       core.info(`${copyCount} file(s) copied.`);
     });
