@@ -57,10 +57,17 @@ inputs:
     description: 'If enabled, nothing will be pushed'
     default: 'false'
     required: false
+  preview_file:
+    description: 'One deployed text file to inspect in dry_run, relative to the deployment root'
+    required: false
   verbose:
     description: 'Enable verbose output'
     default: 'false'
     required: false
+
+outputs:
+  page_changes:
+    description: 'JSON with counts and first added and removed line numbers in the preview file'
 
 runs:
   using: 'node24'

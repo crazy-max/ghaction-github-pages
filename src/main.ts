@@ -131,6 +131,11 @@ async function run() {
       core.info(`Content of ${inputs.buildDir} has been deployed to GitHub Pages!`);
     } else {
       core.warning(`Push disabled (dry run)`);
+      const file = core.getInput('preview_file');
+      if (file) {
+        const preview = await git.previewPage(file);
+        core.setOutput('page_changes', preview);
+      }
     }
   } catch (error) {
     core.setFailed(error.message);

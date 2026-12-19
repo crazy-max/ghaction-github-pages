@@ -175,8 +175,22 @@ Following inputs can be used as `step.with` keys
 | `commit_message`     | String | Commit message (default `Deploy to GitHub pages`)                                                                   |
 | `fqdn`               | String | Write the given domain name to the CNAME file                                                                       |
 | `jekyll`             | Bool   | Allow Jekyll to build your site (default `true`)                                                                    |
+| `preview_file`       | String | Inspect one text file relative to the deployment root in a dry run (see below) |
 | `dry_run`            | Bool   | If enabled, nothing will be pushed (default `false`)                                                                |
 | `verbose`            | Bool   | Enable verbose output (default `false`)                                                                             |
+
+### Dry run output
+
+Set `dry_run: true` and `preview_file: index.html` to check how the generated
+landing page would change before deploying. The `page_changes` output is JSON,
+for example `{"added":2,"removed":1,"firstAddedLine":17,"firstRemovedLine":17}`.
+The positions are one-based in the candidate and parent versions respectively.
+No file contents are returned. Missing, binary or unchanged text yields zero
+line counts and absent positions. The path is literal, without glob expansion.
+
+Use `keep_history: true` to compare with an existing target branch. An orphan
+commit treats the entire page as new. No output is set if no commit is made,
+if no preview file is requested, or during a real push.
 
 ### environment variables
 

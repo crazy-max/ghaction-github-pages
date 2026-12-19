@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import * as exec from '@actions/exec';
 
-import {hasChanges, remoteBranchExists} from '../src/git.js';
+import {hasChanges, remoteBranchExists, previewPage} from '../src/git.js';
 
 vi.mock('@actions/exec', {spy: true});
 
@@ -62,5 +62,31 @@ describe('remoteBranchExists', () => {
 
   it('propagates a Git error for an unavailable repository', async () => {
     await expect(remoteBranchExists(join(repo, 'missing'), 'pages')).rejects.toThrow();
+  });
+});
+
+describe('previewPage', () => {
+  it('reports changes on each side without returning generated content', async () => {
+    vi.mocked(exec.getExecOutput).mockResolvedValueOnce({
+      exitCode: 0,
+      stdout: '@@ -3 +3,2 @@\n---old\n+++new\n+text\n@@ -7 +8,0 @@\n-remove',
+      stderr: ''
+    });
+    expect(await previewPage('landing [1].html')).toEqual({
+      added: 2,
+      removed: 2,
+      firstAddedLine: 3,
+      firstRemovedLine: 3
+    });
+    expect(exec.getExecOutput).toHaveBeenCalledWith(
+      'git',
+      expect.arrayContaining(['--', ':(top,literal)landing [1].html']),
+      expect.objectContaining({silent: true})
+    );
+  });
+
+  it('omits locations for an empty diff', async () => {
+    vi.mocked(exec.getExecOutput).mockResolvedValueOnce({exitCode: 0, stdout: '', stderr: ''});
+    expect(await previewPage('index.html')).toEqual({added: 0, removed: 0});
   });
 });

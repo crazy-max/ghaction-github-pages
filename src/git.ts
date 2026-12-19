@@ -1,3 +1,4 @@
+import {patchCoordinates} from '@mattbusel/throng-review/coordinates';
 import * as exec from '@actions/exec';
 
 export const defaults = {
@@ -55,6 +56,41 @@ export async function commit(allowEmptyCommit: boolean, author: string, message:
 
 export async function showStat(): Promise<string> {
   return gitOutput('show', '--stat-count=1000', 'HEAD');
+}
+
+// Read the candidate commit, not the build directory or an unstaged edit.
+export async function previewPage(
+  file: string
+): Promise<{added: number; removed: number; firstAddedLine?: number; firstRemovedLine?: number}> {
+  const patch = await gitOutput(
+    'show',
+    '--format=',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-renames',
+    '--unified=0',
+    'HEAD',
+    '--',
+    `:(top,literal)${file}`
+  );
+  if (patch.includes('\ndiff --git ')) {
+    throw new Error('preview_file must select a single file');
+  }
+  let added = 0;
+  let removed = 0;
+  let firstAddedLine: number | undefined;
+  let firstRemovedLine: number | undefined;
+  for (const row of patchCoordinates(patch)) {
+    if (row.type === 'added') {
+      firstAddedLine ??= row.newLine;
+      added++;
+    } else if (row.type === 'removed') {
+      firstRemovedLine ??= row.oldLine;
+      removed++;
+    }
+  }
+  return {added, removed, firstAddedLine, firstRemovedLine};
 }
 
 export async function push(remoteURL: string, branch: string, force: boolean): Promise<void> {
