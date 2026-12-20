@@ -14,13 +14,8 @@
   "internalChecksFilter": "strict",
   "vulnerabilityAlerts": {
     "enabled": true,
+    "vulnerabilityFixStrategy": "lowest",
     "commitMessageSuffix": ""
-  },
-  // Refresh transitive dependencies whenever Renovate runs.
-  // This can pick up security fixes within the allowed dependency ranges.
-  "lockFileMaintenance": {
-    "enabled": true,
-    "schedule": ["at any time"]
   },
   "labels": ["kind/dependencies", "bot"],
   "semanticCommits": "disabled",
